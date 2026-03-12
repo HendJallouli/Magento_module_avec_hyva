@@ -1,0 +1,191 @@
+<?php
+/** @var \Terranimo\PetsFront\Block\Account\PetsPage $block */
+
+declare(strict_types=1);
+
+$editUrl = $block->escapeUrl($block->getEditUrl());
+$deleteUrl = $block->escapeUrl($block->getDeleteUrl());
+$formKey = $block->escapeHtmlAttr($block->getFormKey());
+$petsJson = $block->getPetsJson();
+?>
+
+<section class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8"
+         x-data="petsListPage({
+             editUrl: '<?= $editUrl ?>',
+             deleteUrl: '<?= $deleteUrl ?>',
+             formKey: '<?= $formKey ?>',
+             initialPets: <?= /* @noEscape */ $petsJson ?>
+         })"
+         x-init="init()">
+    <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h1 class="text-2xl font-semibold text-slate-900">Mes animaux</h1>
+                <p class="mt-1 text-sm text-slate-600">Gerez facilement le profil de vos compagnons.</p>
+            </div>
+            <a class="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+               :href="editUrl">
+                Ajouter un animal
+            </a>
+        </div>
+
+        <div class="mt-6 grid gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-3">
+            <label class="text-sm font-medium text-slate-700">
+                Type
+                <select x-model="filters.type"
+                        @change="applyFilters()"
+                        class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+                    <option value="all">Tous</option>
+                    <option value="dog">Chien</option>
+                    <option value="cat">Chat</option>
+                </select>
+            </label>
+            <label class="text-sm font-medium text-slate-700">
+                Genre
+                <select x-model="filters.gender"
+                        @change="applyFilters()"
+                        class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+                    <option value="all">Tous</option>
+                    <option value="M">M</option>
+                    <option value="F">F</option>
+                </select>
+            </label>
+            <label class="text-sm font-medium text-slate-700">
+                Race
+                <input type="search"
+                       x-model="filters.race"
+                       @input.debounce.200ms="applyFilters()"
+                       placeholder="Rechercher une race"
+                       class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+            </label>
+        </div>
+
+        <div x-show="pets.length === 0"
+             x-cloak
+             class="mt-8 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center">
+            <p class="text-base text-slate-700">Vous n'avez pas encore d'animaux.</p>
+            <a class="mt-4 inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+               :href="editUrl">
+                Ajouter un animal
+            </a>
+        </div>
+
+        <div x-show="pets.length > 0 && filteredPets.length === 0"
+             x-cloak
+             class="mt-6 rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-600">
+            Aucun animal ne correspond a vos filtres.
+        </div>
+
+        <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" x-show="filteredPets.length > 0" x-cloak>
+            <template x-for="pet in filteredPets" :key="pet.id">
+                <article class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md">
+                    <img :src="pet.photo || placeholderImage"
+                         :alt="'Photo de ' + pet.race"
+                         class="h-40 w-full object-cover">
+                    <div class="space-y-2 p-4">
+                        <h2 class="text-lg font-semibold text-slate-900" x-text="pet.race"></h2>
+                        <p class="text-sm text-slate-600"><span class="font-medium text-slate-800">Type:</span> <span x-text="formatType(pet.type)"></span></p>
+                        <p class="text-sm text-slate-600"><span class="font-medium text-slate-800">Genre:</span> <span x-text="pet.gender"></span></p>
+                        <p class="text-sm text-slate-600"><span class="font-medium text-slate-800">Naissance:</span> <span x-text="pet.birthDate"></span></p>
+                        <p class="text-sm text-slate-600"><span class="font-medium text-slate-800">Poids:</span> <span x-text="pet.weight"></span> kg</p>
+                    </div>
+                    <div class="flex gap-2 border-t border-slate-200 p-4">
+                        <a class="inline-flex flex-1 items-center justify-center rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
+                           :href="editUrl + '?id=' + encodeURIComponent(pet.id)">
+                            Modifier
+                        </a>
+                        <button type="button"
+                                @click="openDeleteModal(pet)"
+                                class="inline-flex flex-1 items-center justify-center rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
+                            Supprimer
+                        </button>
+                    </div>
+                </article>
+            </template>
+        </div>
+    </div>
+
+    <div x-show="deleteModalOpen"
+         x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4"
+         @keydown.escape.window="closeDeleteModal()">
+        <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <h3 class="text-lg font-semibold text-slate-900">Confirmer la suppression</h3>
+            <p class="mt-2 text-sm text-slate-600">Supprimer cet animal ? Cette action est immediate.</p>
+            <div class="mt-5 flex gap-3">
+                <button type="button"
+                        @click="confirmDelete()"
+                        class="inline-flex flex-1 items-center justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
+                    Confirmer
+                </button>
+                <button type="button"
+                        @click="closeDeleteModal()"
+                        class="inline-flex flex-1 items-center justify-center rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2">
+                    Annuler
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <form x-ref="deleteForm" method="post" :action="deleteUrl" class="hidden">
+        <input type="hidden" name="form_key" :value="formKey">
+        <input type="hidden" name="pet_id" :value="petToDelete ? petToDelete.id : ''">
+    </form>
+</section>
+
+<script>
+    function petsListPage(config) {
+        return {
+            editUrl: config.editUrl,
+            deleteUrl: config.deleteUrl,
+            formKey: config.formKey,
+            pets: Array.isArray(config.initialPets) ? config.initialPets : [],
+            filteredPets: [],
+            deleteModalOpen: false,
+            petToDelete: null,
+            placeholderImage: 'https://placehold.co/900x500/e2e8f0/334155?text=Animal',
+            filters: {
+                type: 'all',
+                gender: 'all',
+                race: ''
+            },
+
+            init() {
+                this.applyFilters();
+            },
+
+            applyFilters() {
+                const raceFilter = this.filters.race.trim().toLowerCase();
+
+                this.filteredPets = this.pets.filter((pet) => {
+                    const typeMatch = this.filters.type === 'all' || pet.type === this.filters.type;
+                    const genderMatch = this.filters.gender === 'all' || pet.gender === this.filters.gender;
+                    const raceMatch = raceFilter === '' || String(pet.race).toLowerCase().includes(raceFilter);
+
+                    return typeMatch && genderMatch && raceMatch;
+                });
+            },
+
+            openDeleteModal(pet) {
+                this.petToDelete = pet;
+                this.deleteModalOpen = true;
+            },
+
+            closeDeleteModal() {
+                this.petToDelete = null;
+                this.deleteModalOpen = false;
+            },
+
+            confirmDelete() {
+                if (!this.petToDelete) {
+                    return;
+                }
+                this.$refs.deleteForm.submit();
+            },
+
+            formatType(type) {
+                return type === 'dog' ? 'Chien' : 'Chat';
+            }
+        };
+    }
+</script>
